@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALLERSTAMP — Field Label Inspector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #ECE0C6;
+    --paper-2: #E1D2A9;
+    --paper-shadow: #C9B583;
+    --card: #F7F0DE;
+    --ink: #241E17;
+    --ink-soft: #6B5F4C;
+    --rule: #B7A374;
+    --white: #FBF7EC;
+    --red: #B8402A;
+    --red-ink: #7A2A1C;
+    --amber: #B9822B;
+    --amber-ink: #7A551A;
+    --green: #3E6B49;
+    --green-ink: #2A4A33;
+    --shadow: rgba(36,30,23,0.22);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at top left, rgba(255,255,255,0.25), transparent 45%),
+      var(--paper);
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:28px 14px 60px;
+  }
+  .device{ width:100%; max-width:460px; }
+  .masthead{
+    text-align:center; margin-bottom:18px; padding-bottom:14px;
+    border-bottom:3px double var(--ink);
+  }
+  .masthead .kicker{
+    font-family:'IBM Plex Mono',monospace; font-size:11px;
+    letter-spacing:0.28em; color:var(--ink-soft); text-transform:uppercase;
+  }
+  .masthead h1{
+    font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:32px;
+    letter-spacing:-0.01em; margin:4px 0 2px;
+  }
+  .masthead h1 span{ color:var(--red); }
+  .masthead .sub{
+    font-family:'IBM Plex Mono',monospace; font-size:11px;
+    color:var(--ink-soft); letter-spacing:0.04em;
+  }
+
+  .stepper{ display:flex; justify-content:space-between; margin-bottom:20px; position:relative; }
+  .stepper::before{
+    content:""; position:absolute; top:11px; left:14px; right:14px; height:1px;
+    background-image: linear-gradient(to right, var(--ink-soft) 0 6px, transparent 6px 12px);
+    background-size:12px 1px; opacity:0.6; z-index:0;
+  }
+  .step{ position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:6px; flex:1; }
+  .step .dot{
+    width:22px;height:22px;border-radius:50%; background:var(--paper);
+    border:2px solid var(--ink-soft); display:flex;align-items:center;justify-content:center;
+    font-family:'IBM Plex Mono',monospace; font-size:10px; font-weight:600; color:var(--ink-soft);
+  }
+  .step.active .dot{ background:var(--ink); border-color:var(--ink); color:var(--white); }
+  .step.done .dot{ background:var(--green); border-color:var(--green); color:var(--white); }
+  .step .label{
+    font-family:'IBM Plex Mono',monospace; font-size:9px; letter-spacing:0.05em;
+    color:var(--ink-soft); text-transform:uppercase; text-align:center;
+  }
+  .step.active .label{ color:var(--ink); font-weight:600; }
+
+  .card{
+    background:var(--card); border:1px solid var(--rule); border-radius:2px;
+    padding:22px 20px; box-shadow: 0 6px 0 -3px var(--paper-shadow), 0 8px 18px var(--shadow);
+    position:relative;
+  }
+  .card::before{
+    content:""; position:absolute; top:0; left:20px; right:20px; height:1px;
+    background:var(--rule); opacity:0.5;
+  }
+  .screen{ display:none; }
+  .screen.active{ display:block; animation:riseIn 0.35s ease; }
+  @keyframes riseIn{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  h2.title{ font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:600; margin:0 0 4px; }
+  p.desc{ font-family:'Inter',sans-serif; font-size:13.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 18px; }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.16em;
+    text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px;
+  }
+
+  .allergen-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+  .allergen-chip{
+    display:flex; align-items:center; gap:9px; padding:11px 12px;
+    background:var(--paper); border:1.5px solid var(--rule); border-radius:3px;
+    cursor:pointer; font-family:'IBM Plex Mono',monospace; font-size:12.5px;
+    font-weight:500; transition:all 0.12s ease; user-select:none;
+  }
+  .allergen-chip .box{
+    width:15px;height:15px; border:1.5px solid var(--ink-soft); flex-shrink:0;
+    display:flex;align-items:center;justify-content:center; font-size:10px; background:var(--white);
+  }
+  .allergen-chip.checked{ background:var(--ink); border-color:var(--ink); color:var(--white); }
+  .allergen-chip.checked .box{ background:var(--red); border-color:var(--red); color:var(--white); }
+  .allergen-chip:hover{ border-color:var(--ink); }
+
+  /* custom allergen chips: same shape as standard chips, subtle badge to distinguish */
+  .allergen-chip.custom{ position:relative; }
+  .allergen-chip.custom::after{
+    content:"CUSTOM";
+    position:absolute; top:-7px; right:6px;
+    background:var(--amber); color:var(--white);
+    font-family:'IBM Plex Mono',monospace; font-size:7.5px; font-weight:700;
+    padding:1px 4px; border-radius:2px; letter-spacing:0.04em;
+  }
+  .allergen-chip .remove-x{
+    margin-left:auto; font-family:'IBM Plex Mono',monospace; font-size:13px;
+    color:var(--ink-soft); padding:0 2px; line-height:1;
+  }
+  .allergen-chip.checked .remove-x{ color:var(--white); opacity:0.7; }
+  .allergen-chip .remove-x:hover{ opacity:1; }
+
+  .custom-form{
+    background:var(--paper); border:1.5px dashed var(--rule); border-radius:3px;
+    padding:12px; margin-bottom:6px; display:flex; flex-direction:column; gap:8px;
+  }
+  .custom-input{
+    width:100%; padding:10px 11px; border:1.5px solid var(--rule); border-radius:3px;
+    background:var(--white); font-family:'IBM Plex Mono',monospace; font-size:12px;
+    color:var(--ink); outline:none; transition:border-color 0.12s ease;
+  }
+  .custom-input:focus{ border-color:var(--ink); }
+  .custom-input::placeholder{ color:var(--ink-soft); opacity:0.7; }
+  #btnAddCustomAllergen{ padding:9px 14px; font-size:12.5px; }
+
+
+  .btn{
+    width:100%; padding:13px 16px; font-family:'Space Grotesk',sans-serif;
+    font-weight:600; font-size:14.5px; border-radius:3px; border:none;
+    cursor:pointer; letter-spacing:0.01em; transition:transform 0.08s ease, filter 0.15s ease;
+  }
+  .btn:active{ transform:scale(0.98); }
+  .btn-primary{ background:var(--ink); color:var(--white); }
+  .btn-primary:hover{ filter:brightness(1.15); }
+  .btn-primary:disabled{ background:var(--rule); color:var(--ink-soft); cursor:not-allowed; }
+  .btn-ghost{ background:transparent; color:var(--ink); border:1.5px solid var(--ink); }
+  .btn-ghost:hover{ background:var(--ink); color:var(--white); }
+  .btn-row{ display:flex; gap:10px; margin-top:12px; }
+  .btn-row .btn{ flex:1; }
+
+  .dropzone{
+    border:2px dashed var(--rule); border-radius:4px; padding:34px 16px;
+    text-align:center; cursor:pointer;
+    background:repeating-linear-gradient(135deg, transparent 0 10px, rgba(183,163,116,0.08) 10px 20px);
+    transition:border-color 0.15s ease, background 0.15s ease; margin-bottom:14px;
+  }
+  .dropzone:hover, .dropzone.drag{ border-color:var(--ink); }
+  .dropzone .icon{ font-size:30px; margin-bottom:8px; }
+  .dropzone .main{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14.5px; }
+  .dropzone .hint{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); margin-top:4px; }
+  input[type=file]{ display:none; }
+
+  .preview-wrap{ position:relative; margin-bottom:14px; }
+  .preview-wrap img{
+    width:100%; border-radius:3px; display:block; border:1px solid var(--rule);
+    filter:sepia(0.06) contrast(1.02);
+  }
+  .preview-wrap .retake{
+    position:absolute; top:8px; right:8px; background:var(--ink); color:var(--white);
+    font-family:'IBM Plex Mono',monospace; font-size:10px; padding:5px 9px; border-radius:2px;
+    border:none; cursor:pointer; opacity:0.9;
+  }
+
+  .progress-wrap{ margin:18px 0; }
+  .progress-track{ height:8px; background:var(--paper); border:1px solid var(--rule); border-radius:4px; overflow:hidden; }
+  .progress-fill{
+    height:100%; width:0%;
+    background:repeating-linear-gradient(45deg, var(--ink) 0 6px, var(--ink-soft) 6px 12px);
+    transition:width 0.25s ease;
+  }
+  .progress-text{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft);
+    margin-top:8px; text-align:center; min-height:16px;
+  }
+
+  .confidence-badge{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10.5px;
+    font-weight:600; padding:3px 8px; border-radius:2px; margin-top:4px;
+  }
+  .conf-good{ background:rgba(62,107,73,0.15); color:var(--green-ink); }
+  .conf-low{ background:rgba(184,64,42,0.15); color:var(--red-ink); }
+
+  .warn-box{
+    background:rgba(184,64,42,0.08); border:1.5px solid var(--red); border-radius:3px;
+    padding:14px; margin:14px 0;
+  }
+  .warn-box .h{ font-family:'Space Grotesk',sans-serif; font-weight:700; color:var(--red-ink); font-size:14px; margin-bottom:4px; }
+  .warn-box p{ font-size:12.5px; color:var(--ink-soft); margin:0; line-height:1.5; }
+
+  .ticket-text{
+    background:var(--white); border:1px solid var(--rule); border-radius:2px; padding:12px;
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; line-height:1.6; color:var(--ink-soft);
+    max-height:130px; overflow-y:auto; margin-bottom:14px; white-space:pre-wrap;
+  }
+  .ticket-text mark{ background:none; color:var(--red-ink); font-weight:700; border-bottom:1.5px solid var(--red); }
+
+  .map-row{
+    display:flex; align-items:center; gap:8px; padding:9px 0;
+    border-bottom:1px dashed var(--rule); font-family:'IBM Plex Mono',monospace; font-size:12px;
+  }
+  .map-row:last-child{ border-bottom:none; }
+  .map-row .found{ color:var(--ink); font-weight:600; }
+  .map-row .arrow{ color:var(--ink-soft); }
+  .map-row .target{ padding:2px 7px; border-radius:2px; font-weight:700; font-size:11px; }
+  .map-row .target.direct{ background:rgba(184,64,42,0.15); color:var(--red-ink); }
+  .map-row .target.advisory{ background:rgba(185,130,43,0.15); color:var(--amber-ink); }
+
+  .stamp-stage{ display:flex; flex-direction:column; align-items:center; padding:10px 0 20px; }
+  .stamp{
+    width:168px; height:168px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; position:relative;
+    transform:rotate(-9deg) scale(0.4); opacity:0;
+    animation:stampDown 0.5s cubic-bezier(.2,1.4,.4,1) 0.15s forwards;
+  }
+  @keyframes stampDown{
+    0%{ transform:rotate(-9deg) scale(2.2); opacity:0; }
+    60%{ opacity:1; }
+    100%{ transform:rotate(-9deg) scale(1); opacity:1; }
+  }
+  .stamp svg{ width:100%; height:100%; }
+  .stamp-verdict{
+    font-family:'Space Grotesk',sans-serif; font-size:19px; font-weight:700;
+    text-align:center; margin-top:14px; letter-spacing:0.02em;
+  }
+  .stamp-sub{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft); text-align:center; margin-top:2px; }
+
+  .verdict-red .stamp-verdict{ color:var(--red-ink); }
+  .verdict-amber .stamp-verdict{ color:var(--amber-ink); }
+  .verdict-green .stamp-verdict{ color:var(--green-ink); }
+
+  .flag-list{ margin:16px 0; }
+  .flag-item{
+    display:flex; align-items:flex-start; gap:10px; background:var(--paper);
+    border-left:3px solid var(--red); border-radius:2px; padding:10px 12px; margin-bottom:8px;
+  }
+  .flag-item.advisory{ border-left-color:var(--amber); }
+  .flag-item .txt .ing{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:13.5px; }
+  .flag-item .txt .allergen{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.04em; }
+
+  .explain-box{ background:var(--white); border:1px solid var(--rule); border-radius:3px; padding:14px; margin:14px 0; }
+  .explain-box .h{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--ink-soft); margin-bottom:8px; display:flex; align-items:center; gap:6px;
+  }
+  .explain-box .h .pulse{ width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 1.4s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+  .explain-box p{ font-size:13px; line-height:1.6; margin:0; color:var(--ink); }
+  .explain-box .skeleton{
+    height:11px; background:linear-gradient(90deg, var(--paper) 25%, var(--paper-2) 50%, var(--paper) 75%);
+    background-size:200% 100%; animation:shimmer 1.2s infinite; border-radius:2px; margin-bottom:7px;
+  }
+  @keyframes shimmer{ 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+
+  .compare-table{ width:100%; border-collapse:collapse; margin:14px 0; font-family:'IBM Plex Mono',monospace; font-size:11.5px; }
+  .compare-table th{ text-align:left; font-size:9.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); padding:0 6px 8px; border-bottom:2px solid var(--ink); }
+  .compare-table td{ padding:8px 6px; border-bottom:1px dashed var(--rule); vertical-align:top; }
+  .pill{ display:inline-block; padding:2px 7px; border-radius:2px; font-weight:700; font-size:10px; }
+  .pill.red{ background:rgba(184,64,42,0.15); color:var(--red-ink); }
+  .pill.amber{ background:rgba(185,130,43,0.15); color:var(--amber-ink); }
+  .pill.green{ background:rgba(62,107,73,0.15); color:var(--green-ink); }
+
+  .footer-note{
+    text-align:center; margin-top:16px; font-family:'IBM Plex Mono',monospace;
+    font-size:9.5px; color:var(--ink-soft); letter-spacing:0.03em;
+  }
+  a.linklike{ color:var(--ink); text-decoration:underline; cursor:pointer; }
+
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:var(--white); font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px; padding:10px 16px; border-radius:3px; opacity:0;
+    transition:all 0.25s ease; pointer-events:none; max-width:90%; text-align:center; z-index:100;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar{ width:6px; }
+  ::-webkit-scrollbar-thumb{ background:var(--rule); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="masthead">
+    <div class="kicker">Field Label Inspector · Est. Batch №0142</div>
+    <h1>ALLER<span>STAMP</span></h1>
+    <div class="sub">SCAN · MAP · VERDICT</div>
+  </div>
+
+  <div class="stepper" id="stepper">
+    <div class="step" data-step="profile"><div class="dot">1</div><div class="label">Profile</div></div>
+    <div class="step" data-step="scan"><div class="dot">2</div><div class="label">Scan</div></div>
+    <div class="step" data-step="ocr"><div class="dot">3</div><div class="label">Read</div></div>
+    <div class="step" data-step="result"><div class="dot">4</div><div class="label">Verdict</div></div>
+  </div>
+
+  <div class="card">
+
+    <!-- SCREEN 1: PROFILE -->
+    <section class="screen" id="screen-profile">
+      <div class="eyebrow">Step 01 — Set Up</div>
+      <h2 class="title">Build your allergy profile</h2>
+      <p class="desc">Tap every allergen you need flagged. AllerStamp will watch for these — and their hidden aliases — on every label you scan.</p>
+      <div class="allergen-grid" id="allergenGrid"></div>
+
+      <div class="eyebrow" style="margin-top:4px;">Custom allergen</div>
+      <p class="desc" style="margin-bottom:10px;">Not on the list? Add your own — private to you. Optionally list other names it might appear under on a label.</p>
+      <div class="custom-form">
+        <input type="text" id="customNameInput" class="custom-input" placeholder="e.g. Mango" maxlength="40">
+        <input type="text" id="customSynonymsInput" class="custom-input" placeholder="Also known as (comma-separated, optional) — e.g. amchur, mango pulp" maxlength="200">
+        <button class="btn btn-ghost" id="btnAddCustomAllergen" type="button">+ Add custom allergen</button>
+      </div>
+
+      <button class="btn btn-primary" id="btnProfileNext" disabled style="margin-top:16px;">Save profile & continue</button>
+      <div class="footer-note">Select at least one allergen to proceed</div>
+    </section>
+
+    <!-- SCREEN 2: SCAN -->
+    <section class="screen" id="screen-scan">
+      <div class="eyebrow">Step 02 — Capture</div>
+      <h2 class="title" id="scanTitle">Scan a food label</h2>
+      <p class="desc" id="scanDesc">Photograph the ingredients panel — straight on, good light, no glare. AllerStamp reads it next.</p>
+
+      <div id="scanUploadArea">
+        <div class="dropzone" id="dropzone">
+          <div class="icon">📸</div>
+          <div class="main">Tap to photograph or upload label</div>
+          <div class="hint">JPG · PNG · ingredients panel preferred</div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" capture="environment">
+      </div>
+
+      <div id="scanPreviewArea" style="display:none;">
+        <div class="preview-wrap">
+          <img id="previewImg" src="" alt="label preview">
+          <button class="retake" id="btnRetake">RETAKE</button>
+        </div>
+        <button class="btn btn-primary" id="btnRunOcr">Read this label</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: OCR -->
+    <section class="screen" id="screen-ocr">
+      <div class="eyebrow">Step 03 — Reading</div>
+      <h2 class="title">Tesseract OCR</h2>
+      <p class="desc">Extracting ingredient text from the image.</p>
+
+      <div class="progress-wrap">
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-text" id="progressText">Uploading to inspector…</div>
+      </div>
+
+      <div id="ocrLowConfidence" style="display:none;">
+        <div class="warn-box">
+          <div class="h">⚠️ Low confidence read</div>
+          <p>The text came through too blurry or faint to trust — <span id="confVal"></span>% confidence. Retake the photo in better light, closer to the ingredients panel.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="btnRetryFromLow">Retake photo</button>
+        </div>
+      </div>
+
+      <div id="ocrGoodText" style="display:none;">
+        <span class="confidence-badge conf-good" id="confBadge"></span>
+        <div class="eyebrow" style="margin-top:14px;">Normalized text</div>
+        <div class="ticket-text" id="rawTextBox"></div>
+
+        <div class="eyebrow">Allergen mapping</div>
+        <div id="mappingRows" style="margin-bottom:10px;"></div>
+
+        <button class="btn btn-primary" id="btnSeeVerdict">See verdict</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: RESULT -->
+    <section class="screen" id="screen-result">
+      <div class="eyebrow" id="resultEyebrow">Step 04 — Verdict</div>
+      <div class="stamp-stage" id="stampStage"></div>
+
+      <div class="flag-list" id="flagList"></div>
+
+      <div class="explain-box">
+        <div class="h"><span class="pulse"></span> Why — AI explanation</div>
+        <div id="explainContent">
+          <div class="skeleton" style="width:96%;"></div>
+          <div class="skeleton" style="width:88%;"></div>
+          <div class="skeleton" style="width:64%;"></div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btnScanAnother">Scan another</button>
+        <button class="btn btn-primary" id="btnCompare">Compare product</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 5: COMPARE -->
+    <section class="screen" id="screen-compare">
+      <div class="eyebrow">Optional — Comparison</div>
+      <h2 class="title">Product comparison</h2>
+      <p class="desc" id="compareDesc">Scan a second product to compare against your last scan.</p>
+
+      <div id="compareUploadArea">
+        <div class="dropzone" id="dropzoneCompare">
+          <div class="icon">📸</div>
+          <div class="main">Tap to photograph second product</div>
+          <div class="hint">We'll compare it against your last scan</div>
+        </div>
+        <input type="file" id="fileInputCompare" accept="image/*" capture="environment">
+      </div>
+
+      <div id="compareResultArea" style="display:none;">
+        <table class="compare-table" id="compareTable"></table>
+        <div class="explain-box" id="compareRecommendation" style="display:none;"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btnBackToResult">Back to verdict</button>
+        <button class="btn btn-primary" id="btnStartOver">Start new scan</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="footer-note">AllerStamp reads what a machine can see. Always verify serious allergies against the physical label.</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
